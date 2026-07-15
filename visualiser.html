@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Train Tracker</title>
+    
+    <!-- Leaflet.js Map Styles -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f4f6f9;
+        }
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+        .controls {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            margin-bottom: 20px;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+        select, button {
+            padding: 10px 15px;
+            font-size: 16px;
+            border-radius: 6px;
+            border: 1px solid #ccc;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+        button:hover { background-color: #0056b3; }
+        
+        /* Map Container Element */
+        #map {
+            height: 500px;
+            width: 100%;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        .status-badge {
+            font-weight: bold;
+            color: #28a745;
+        }
+        .status-badge.delayed { color: #dc3545; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Live System Train Map</h2>
+    
+    <div class="controls">
+        <label for="routeSelect">Choose a Route:</label>
+        <select id="routeSelect">
+            <option value="Armadale">Armadale</option>
+            <option value="South-Express">South Express</option>
+            <option value="Loop-Transit">City Loop</option>
+        </select>
+        <button onclick="trackTrains()">Track Route</button>
+        <span id="loadingText" style="display: none; color: #666;">Scraping live browser data...</span>
+    </div>
+
+    <!-- The physical map anchor -->
+    <div id="map"></div>
+</div>
+
+<!-- Leaflet.js Engine Script -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+    // 1. Initialize the map object centered broadly over a default view area
+    const map = L.map('map').setView([40.730610, -73.935242], 11); // Coordinates for New York as an example
+
+    // 2. Load free OpenStreetMap base graphic tiles
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '© OpenStreetMap contributors'
+    }).addTo(map);
+
+    // Array to hold active markers so we can clear them on fresh clicks
+    let activeMarkers = [];
+
+    // 3. Coordinate Mapping Dictionary
+    // Replace these keys with the literal string locations your scraper pulls from the website HTML!
+    const STATION_COORDINATES = {
+        "Grand Central Station": [40.7527, -73.9772],
+        "3rd Street Crossing": [40.7290, -73.9970],
+        "Harlem Junction": [40.8116, -73.9465],
+        "Atlantic Terminal": [40.6844, -73.9779]
+    };
+
+    async function trackTrains() {
+        const route = document.getElementById('routeSelect').value;
+        const loadingText = document.getElementById('loadingText');
+        
+        loadingText.style.display = 'inline';
+        
+        // Clear out any old train markers from previous trackings
+        activeMarkers.forEach(marker => map.removeLayer(marker));
+        activeMarkers = [];
+
+        try {
+            // Fetch live payload directly from your local FastAPI scraping server
+            const response = await fetch(`http://127.0.0.1:8000/train-status?route=${route}`);
+            if (!response.ok) throw new Error('API request failed');
+            
+            const data = await response.json();
+            
+            if (data.trains.length === 0) {
+                alert("No live trains active on this route right now.");
+                return;
+            }
+
+            // Loop through the scraped data rows
+            data.trains.forEach(train => {
+                const locationName = train.current_location;
+                const coords = STATION_COORDINATES[locationName];
+
+                if (coords) {
+                    // Create a marker on the map using our mapped lat/long array
+                    const marker = L.marker(coords).addTo(map);
+                    
+                    const isDelayed = train.status.toLowerCase().includes('delay');
+                    
+                    // Add a dynamic interactive popup card that opens when clicked
+                    marker.bindPopup(`
+                        <strong>Train Number: ${train.train_number}</strong><br>
+                        Location: ${locationName}<br>
+                        Status: <span class="status-badge ${isDelayed ? 'delayed' : ''}">${train.status}</span>
+                    `);
+                    
+                    activeMarkers.push(marker);
+                } else {
+                    console.warn(`Could not map coordinates for location string: "${locationName}"`);
+                }
+            });
+
+            // Adjust the map viewport automatically to wrap neatly around our active train markers
+            if (activeMarkers.length > 0) {
+                const group = new L.featureGroup(activeMarkers);
+                map.fitBounds(group.getBounds().pad(0.2));
+            }
+
+        } catch (error) {
+            console.error(error);
+            alert("Error communicating with the scraper backend API. Make sure app.py is running.");
+        } finally {
+            loadingText.style.display = 'none';
+        }
+    }
+
+    // Run once on load to populate the map initially
+    trackTrains();
+</script>
+
+</body>
+</html>
