@@ -45,7 +45,7 @@ async def get_train_status(
                 past_times.append(datetime.now() - timedelta(minutes=delta))
                 delta += 15
 
-            all_trains = []
+            arriving_stations = []
             for past_time in past_times:
                 time_string = past_time.strftime("%H:%M")
                 print(time_string)
@@ -64,12 +64,36 @@ async def get_train_status(
                     TRAIN_ROW_SELECTOR,
                     "elements => elements.map(el => el.textContent.trim()).filter(text => text.length > 0)",
                 )
-                all_trains.append(extracted_data)
+
+                next_station_time = datetime.now() - (
+                    datetime.now() - timedelta(minutes=61)
+                )
+                next_station = ""
+
+                for data in extracted_data:
+                    # Get time from string and convert it to datetime
+                    parsed_time = datetime.strptime(data[:8], "%I:%M %p")
+                    today = datetime.now().date()
+                    final_datetime = parsed_time.replace(
+                        year=today.year, month=today.month, day=today.day
+                    )
+
+                    time_since_departure = final_datetime - datetime.now()
+
+                    if (
+                        time_since_departure < next_station_time
+                        and final_datetime > datetime.now()
+                    ):
+                        next_station_time = time_since_departure
+                        next_station = data
+
+                if next_station != "":
+                    arriving_stations.append(next_station)
 
             return {
                 "route_queried": route,
-                "active_trains_count": len(all_trains),
-                "trains": all_trains,
+                "active_trains_count": len(arriving_stations),
+                "trains": arriving_stations,
             }
 
         except PlaywrightTimeoutError:
