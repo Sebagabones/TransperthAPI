@@ -3,7 +3,7 @@ from playwright.async_api import (
     async_playwright,
     TimeoutError as PlaywrightTimeoutError,
 )
-import time
+from datetime import datetime, timedelta
 
 app = FastAPI(
     title="Simplified Train Tracker API",
@@ -33,36 +33,43 @@ async def get_train_status(
         page = await context.new_page()
 
         try:
-            # 1. Automate navigating to the hidden tracking portal
+            # Go To Line Website
             full_url = TRAIN_WEBSITE_URL + route + "+Line"
 
             await page.goto(full_url, wait_until="domcontentloaded")
 
-            # 2. Automate entering the simple route string the user provided
-            time_string = time.strftime("%H:%M")
-            print(time_string)
+            # Scrape each 15 minute period in the past hour
+            delta = 15
+            past_times = []
+            for i in range(4):
+                past_times.append(datetime.now() - timedelta(minutes=delta))
+                delta += 15
 
-            # await page.wait_for_selector(TIME_INPUT_SELECTOR, timeout=5000)
-            # await page.fill(TIME_INPUT_SELECTOR, time_string)
+            all_trains = []
+            for past_time in past_times:
+                time_string = past_time.strftime("%H:%M")
+                print(time_string)
 
-            # 3. Automate clicking the submit action
-            # await page.click(SUBMIT_BUTTON_SELECTOR)
+                await page.wait_for_selector(TIME_INPUT_SELECTOR, timeout=5000)
+                await page.fill(TIME_INPUT_SELECTOR, time_string)
+                await page.keyboard.press("Enter")
 
-            # 4. Wait for the dynamically rendered train results to load
-            await page.wait_for_selector(TRAIN_ROW_SELECTOR, timeout=10000)
+                await page.evaluate("document.querySelector('#updateButton').click()")
+                await page.wait_for_timeout(2000)
+                await page.wait_for_selector(
+                    TRAIN_ROW_SELECTOR, state="visible", timeout=10000
+                )
 
-            # 5. Extract multiple data points and map them into a simplified output structure
-            # Instead of just text strings, we parse the DOM elements into a clean list of objects
-            # raw_trains = await page.locator(TRAIN_ROW_SELECTOR).all()
-            extracted_data = await page.eval_on_selector_all(
-                TRAIN_ROW_SELECTOR,
-                "elements => elements.map(el => el.textContent.trim()).filter(text => text.length > 0)",
-            )
+                extracted_data = await page.eval_on_selector_all(
+                    TRAIN_ROW_SELECTOR,
+                    "elements => elements.map(el => el.textContent.trim()).filter(text => text.length > 0)",
+                )
+                all_trains.append(extracted_data)
 
             return {
                 "route_queried": route,
-                "active_trains_count": len(extracted_data),
-                "trains": extracted_data,
+                "active_trains_count": len(all_trains),
+                "trains": all_trains,
             }
 
         except PlaywrightTimeoutError:
