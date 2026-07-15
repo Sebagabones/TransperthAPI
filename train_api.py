@@ -1,21 +1,57 @@
+import os
 from fastapi import FastAPI, HTTPException, Query
 from playwright.async_api import (
     async_playwright,
     TimeoutError as PlaywrightTimeoutError,
 )
 from datetime import datetime, timedelta
+from fastapi.middleware.cors import CORSMiddleware
+import random
+from dotenv import load_dotenv
+
+load_dotenv()
+
 
 app = FastAPI(
-    title="Simplified Train Tracker API",
-    description="A clean, single-purpose API to fetch train locations by route.",
+    title="Transperh Train Tracker API",
+    description="Request a line and get all next stops",
     version="1.0.0",
 )
 
-# Hardcoded scraping configuration hidden from the user
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # Allows any local file or domain to access the API
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 TRAIN_WEBSITE_URL = "https://www.transperth.wa.gov.au/timetables/details?Train="
 TIME_INPUT_SELECTOR = "#txtTimeFilter"
 SUBMIT_BUTTON_SELECTOR = "#updateButton"
 TRAIN_ROW_SELECTOR = "li.timing-point"
+
+raw_proxy_string = os.getenv("PROXY_LIST", "")
+
+PROXY_POOL = []
+if raw_proxy_string:
+    # Split the long string into individual proxy items using commas
+    for item in raw_proxy_string.split(","):
+        parts = item.strip().split(":")
+
+        # Verify it has all 4 expected components (IP, Port, User, Pass)
+        if len(parts) == 4:
+            ip, port, user, password = parts
+            PROXY_POOL.append(
+                {
+                    "server": f"http://{ip}:{port}",
+                    "username": user,
+                    "password": password,
+                }
+            )
+
+if not PROXY_POOL:
+    print("WARNING: No proxies loaded from .env file. Running without proxy defense.")
 
 
 @app.get("/train-status")
@@ -31,8 +67,15 @@ async def get_train_status(
             user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
         )
         page = await context.new_page()
+        proxy = random.choice(PROXY_POOL)
+        context = None
 
         try:
+            context = await browser.new_context(
+                user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+                proxy=proxy,
+            )
+            page = await context.new_page()
             # Go To Line Website
             full_url = TRAIN_WEBSITE_URL + route + "+Line"
 
