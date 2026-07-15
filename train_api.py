@@ -35,11 +35,9 @@ raw_proxy_string = os.getenv("PROXY_LIST", "")
 
 PROXY_POOL = []
 if raw_proxy_string:
-    # Split the long string into individual proxy items using commas
     for item in raw_proxy_string.split(","):
         parts = item.strip().split(":")
 
-        # Verify it has all 4 expected components (IP, Port, User, Pass)
         if len(parts) == 4:
             ip, port, user, password = parts
             PROXY_POOL.append(

@@ -1,4 +1,12 @@
-{
-  "url": "https://www.transperth.wa.gov.au/timetables/details?Train=Armadale+Line&routeuid=WES-RAI-1830&key=110&series=Armadale&date=2026-07-15&time=14%3A00&direction=inbound",
-  "selector": "li"
-}
+# Transperth API
+
+uses webscraping to return current train locations from lines
+can use proxies to prevent too many requests
+
+### Adding proxies
+
+add .env to project root
+add line
+```
+PROXY_LIST="(IP):(PORT):(USERNAME):(PASSWORD),..."
+```
