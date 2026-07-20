@@ -1,16 +1,16 @@
 import os
 import random
 from datetime import datetime, timedelta
+from typing import List
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from playwright.async_api import (
-    TimeoutError as PlaywrightTimeoutError,
-)
-from playwright.async_api import (
+    ProxySettings,
     async_playwright,
 )
+from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 
 load_dotenv()
 
@@ -36,7 +36,7 @@ TRAIN_ROW_SELECTOR = "li.timing-point"
 
 raw_proxy_string = os.getenv("PROXY_LIST", "")
 
-PROXY_POOL = []
+PROXY_POOL: List[ProxySettings] = []
 if raw_proxy_string:
     for item in raw_proxy_string.split(","):
         parts = item.strip().split(":")
@@ -57,8 +57,8 @@ if not PROXY_POOL:
 
 @app.get("/train-status")
 async def get_train_status(
-    route: str = Query(
-        ..., description="The name or ID of the train route (e.g., 'North-Line')"
+    route: str = str(
+        Query(..., description="The name or ID of the train route (e.g., 'North-Line')")
     ),
 ):
 
@@ -67,9 +67,9 @@ async def get_train_status(
         context = await browser.new_context(
             user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
         )
-        page = await context.new_page()
+        _ = await context.new_page()
         proxy = random.choice(PROXY_POOL)
-        context = None
+        # context = None
 
         try:
             context = await browser.new_context(
@@ -85,7 +85,7 @@ async def get_train_status(
             # Scrape each 15 minute period in the past hour
             delta = 15
             past_times = []
-            for i in range(4):
+            for _ in range(4):
                 past_times.append(datetime.now() - timedelta(minutes=delta))
                 delta += 15
 

@@ -39,14 +39,49 @@
               uvicorn
               pytest-playwright
               fastapi
+              mypy
+              ast-serialize
             ];
 
             build-system = with pkgs.python3Packages; [
               hatch
+              hatch-mypyc
               hatchling
             ];
+            meta = {
+              description = "A web scraper based api for getting transperth train data";
+              maintainers = [ ];
+            };
           };
           default = self.packages.${system}.transperthAPI;
+        }
+      );
+      devShells = forAllSystems (
+        system:
+        let
+          pkgs = import nixpkgs { inherit system; };
+        in
+        {
+          default = pkgs.mkShell rec {
+            nativeBuildInputs = with pkgs; [
+              uv
+              (python314.withPackages (
+                ps: with ps; [
+                  python-dotenv
+                  uvicorn
+                  pytest-playwright
+                  fastapi
+                  hatch
+                  hatchling
+                ]
+              ))
+              self.packages.${system}.transperthAPI
+            ];
+
+            shellHook = ''
+              export PYTHONPATH=$(pwd)
+            '';
+          };
         }
       );
     };
