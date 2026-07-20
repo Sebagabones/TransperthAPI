@@ -1,0 +1,21 @@
+[project]
+name = "transperthapi"
+version = "0.1.0"
+description = "A web scraper based api for getting transperth train data"
+authors = [
+    { name = "TobbleCobble", email = "tobble@mythosmc.com" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "fastapi>=0.136.3",
+    "pytest-playwright>=0.8.0",
+    "python-dotenv>=1.2.2",
+    "uvicorn>=0.45.0",
+]
+
+[project.scripts]
+transperthapi = "transperthapi:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

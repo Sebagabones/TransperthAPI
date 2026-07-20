@@ -1,13 +1,16 @@
 import os
+import random
+from datetime import datetime, timedelta
+
+from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
 from playwright.async_api import (
-    async_playwright,
     TimeoutError as PlaywrightTimeoutError,
 )
-from datetime import datetime, timedelta
-from fastapi.middleware.cors import CORSMiddleware
-import random
-from dotenv import load_dotenv
+from playwright.async_api import (
+    async_playwright,
+)
 
 load_dotenv()
 
