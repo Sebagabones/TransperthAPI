@@ -72,6 +72,7 @@
                   pytest-playwright
                   fastapi
                   hatch
+                  hatch-mypyc
                   hatchling
                 ]
               ))

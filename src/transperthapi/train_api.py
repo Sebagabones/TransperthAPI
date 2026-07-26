@@ -1,7 +1,6 @@
 import os
 import random
 from datetime import datetime, timedelta
-from typing import List
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query
@@ -36,7 +35,7 @@ TRAIN_ROW_SELECTOR = "li.timing-point"
 
 raw_proxy_string = os.getenv("PROXY_LIST", "")
 
-PROXY_POOL: List[ProxySettings] = []
+PROXY_POOL: list[ProxySettings] = []
 if raw_proxy_string:
     for item in raw_proxy_string.split(","):
         parts = item.strip().split(":")
@@ -147,7 +146,7 @@ async def get_train_status(
             )
         except Exception as e:
             raise HTTPException(
-                status_code=500, detail=f"Internal scraping automation error: {str(e)}"
+                status_code=500, detail=f"Internal scraping automation error: {e!s}"
             )
         finally:
             await browser.close()
